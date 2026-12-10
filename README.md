@@ -8,8 +8,10 @@ port, a protocol (`ssh` / `sftp` / `rdp` / `vnc`), a folder and free-text notes.
 it, plus an administrator-only card for the Termix server URL and API key, launch links, a dashboard summary and an AI
 context provider.
 
-**No credential is ever stored by this plugin.** Passwords, private keys, tokens and the Termix API key stay where they
-already live: the host's server settings, behind the `manage_settings` permission.
+**Self-contained configuration.** This plugin owns 100% of its own Termix settings and stores them itself: the server URL
+is a shared `ctx.store` record (`config` / `termix`) and the API key is a `ctx.secrets` entry (`termix_api_key`). Nothing
+is read from or written to the host's global settings or any other plugin's storage. No SSH password, private key or
+terminal token is ever stored here — only the Termix API key, server-side and write-only from the UI.
 
 | File | Purpose |
 | --- | --- |
@@ -37,9 +39,13 @@ are:
 - `GET hosts` requires `read`; `POST hosts`, `PATCH hosts/:id` and `DELETE hosts/:id` require `write`;
 - `GET config` and `PUT config` require `manage_settings`, so only administrators can read or change the Termix server
   settings. Non-administrators see an explanatory lock card and no launch links;
-- the API key is **write-only** from this plugin: `GET config` answers `{ baseUrl, hasApiKey }` and never the key itself;
-- an empty `apiKey` in a `PUT config` patch is never sent, so saving the URL cannot wipe a stored key. Replace the key by
-  typing a new one; clear the URL by saving an empty `baseUrl`;
+- the API key is **write-only** from this plugin: `GET config` answers `{ baseUrl, hasApiKey }` and never the key itself,
+  and the key lives in the host's server-only secret store under this plugin's own id — it is never exposed to a browser
+  by the host or by the plugin;
+- `ctx.secrets` writes (`set`/`delete`) re-check `manage_settings` themselves, so the route permission is not the only gate;
+- omitting `apiKey` from a `PUT config` patch keeps the stored key, so saving the URL cannot wipe it. Replace the key by
+  typing a new one; delete it with `{ "apiKey": "" }` or `{ "clearApiKey": true }`; clear the URL with an empty
+  `baseUrl`;
 - every failure answers a fixed `{ error: '<code>' }` (`invalid_request`, `not_found`, `forbidden`, `unavailable`,
   `unauthenticated`) — never SQL, driver text, a row dump or a secret.
 
@@ -54,13 +60,25 @@ list. Notes are free text — the UI says so, and nothing in this plugin encrypt
 | `hosts` | POST | `write` | `{ name, hostname, port?, protocol?, folder?, notes? }` → `201 { item }`. Unknown fields are rejected. |
 | `hosts/:id` | PATCH | `write` | Any of `name`, `hostname`, `port`, `protocol`, `folder`, `notes`; an empty patch is rejected. → `{ item }` |
 | `hosts/:id` | DELETE | `write` | → `{ deleted }` (`404 not_found` when it is already gone) |
-| `config` | GET | `manage_settings` | `{ config: { baseUrl, hasApiKey } }`, read through `ctx.host.settings.getIntegration('termix')` |
-| `config` | PUT | `manage_settings` | `{ baseUrl?, apiKey? }` through `ctx.host.settings.saveIntegration('termix', …)` → `{ config }` |
+| `config` | GET | `manage_settings` | `{ baseUrl, hasApiKey }` from `ctx.store.get('config', 'termix')` and `ctx.secrets.has('termix_api_key')` |
+| `config` | PUT | `manage_settings` | `{ baseUrl?, apiKey?, clearApiKey? }` → `ctx.store.set('config', 'termix', { baseUrl })` and `ctx.secrets.set` / `ctx.secrets.delete` → `{ baseUrl, hasApiKey }` |
 
 Validation: `protocol` is one of `ssh | sftp | rdp | vnc`, `port` is 1–65535 (coerced from a numeric string, defaulting to
 the protocol's usual port), `name` ≤ 120, `hostname` ≤ 255 with no scheme, path, query, credentials or whitespace,
 `folder` ≤ 80 (blank → `General`), `notes` ≤ 4000. `baseUrl` must be a complete `http(s)` URL with no credentials, query
-or fragment; it is stored without a trailing slash.
+or fragment, at most 512 characters, and is stored without a trailing slash (`""` clears it). `apiKey` is trimmed, must
+contain no whitespace and be at most 512 characters; `""` or `clearApiKey: true` deletes the stored key, a whitespace-only
+value is treated as "no key typed" and rejected like any other empty patch, and omitting the field keeps the key.
+
+### Configuration storage
+
+| What | Where | Scope |
+| --- | --- | --- |
+| `baseUrl` | `ctx.store`, collection `config`, key `termix`, value `{ baseUrl }` | shared (one setting for the whole installation, like the directory) |
+| API key | `ctx.secrets`, key `termix_api_key` | this plugin only; server-side file, never returned to a browser |
+
+`ctx.store` needs no migration (it is the host's zero-DDL `app_plugin_records`). `clearApiKey` is additionally accepted by
+`PUT config` so a client can delete the key without knowing its value.
 
 ## Data model
 
@@ -108,6 +126,7 @@ to `{ available: false, reason: 'unauthenticated' | 'unavailable' }` rather than
 
 ## Uninstall
 
-Disable the plugin first. Removing it with data purge drops its private schema (including `termix_hosts`). The Termix
-server settings live in the host's own settings and are **not** touched by disabling or removing this plugin — an
-administrator clears them in Settings, or from this page's config card.
+Disable the plugin first. Disabling keeps everything. Removing it without purge also keeps its data. Removing it with
+data purge drops its private schema (including `termix_hosts`), its `ctx.store` records (the stored Termix URL) and its
+secret file (the API key) — nothing of this plugin's configuration survives a purge, and nothing of it ever touched the
+host's own settings.

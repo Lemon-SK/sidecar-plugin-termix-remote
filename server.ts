@@ -11,18 +11,23 @@
  *    to `plg_<slug>_<hash>` for every statement inside a transaction that holds the plugin's lifecycle row, so migrations
  *    and every query below use UNQUALIFIED table names (`termix_hosts`, never `public.termix_hosts`), one statement per
  *    call.
- *  - `ctx.host.settings.getIntegration('termix')` / `.saveIntegration('termix', patch)` — the administrator-only Termix
- *    server settings bridge. It ALREADY refuses non-administrators, never returns the API key (only `hasApiKey`), and
- *    ignores an empty `apiKey` patch, so a saved key is never wiped by saving the URL alone.
+ *  - `ctx.store` — the host's zero-DDL record store (`app_plugin_records`), scoped to this plugin. `get/set(collection,
+ *    key)` without `personal: true` addresses a SHARED record, which is exactly what the Termix server URL is: one
+ *    installation-wide setting, same as the directory. `get` answers `{ key, data, ... } | null`.
+ *  - `ctx.secrets` — the host's server-only secret store, one file per plugin. `has(key)` is safe for an administrator UI
+ *    and returns a boolean, never the value; `set`/`delete` require `manage_settings`, which is already the permission on
+ *    this plugin's `config` routes. This file never sends a secret to a browser.
  *  - `ctx.actor` (`{ userId, securityLevel, displayName }`, established by the host — never by request input),
  *    `ctx.params` (`hosts/:id`), `ctx.query`, `ctx.body`, `ctx.method`, `ctx.path`.
  *
  * The host owns authentication, the permission check (`apiRoutes[].requiresPermission`), the timeout, the CSRF/origin
  * rules, and the migration run that happens BEFORE the first handler call — so `termix_hosts` already exists here.
  *
- * SECRETS: a host row holds no credential at all. The Termix API key lives in the host's server settings, is write-only
- * from this plugin, and the `config` routes expose only `{ baseUrl, hasApiKey }`. Failures always answer a fixed
- * `{ error: '<code>' }`: no SQL text, no driver message, no row dump, no secret.
+ * CONFIGURATION: this plugin owns 100% of its Termix settings — `baseUrl` in `ctx.store` (`config` / `termix`, shared),
+ * the API key in `ctx.secrets` (`termix_api_key`). Nothing is read from or written to the host's global settings, so the
+ * plugin is self-contained. A host row holds no credential at all and the `config` routes expose only
+ * `{ baseUrl, hasApiKey }`. Failures always answer a fixed `{ error: '<code>' }`: no SQL text, no driver message, no row
+ * dump, no secret.
  */
 import { z } from 'zod';
 
@@ -40,15 +45,18 @@ type SqlDatabase = {
 /** The host-established actor: `{ userId, securityLevel, displayName }`. */
 type Actor = { userId?: string; id?: string; displayName?: string; securityLevel?: string } | null | undefined;
 
-/** The administrator-only Termix integration bridge (`ctx.host.settings`). */
-type TermixIntegration = { baseUrl?: unknown; hasApiKey?: unknown };
-
-type SettingsBridge = {
-    getIntegration?: (kind: 'termix') => Promise<TermixIntegration | null>;
-    saveIntegration?: (kind: 'termix', patch: Record<string, unknown>) => Promise<unknown>;
+/** `ctx.store` — narrowed to the two calls used here. A record is `{ key, data, personal, createdAt, updatedAt }`. */
+type Store = {
+    get?: (collection: string, key: string, options?: { personal?: boolean }) => Promise<unknown>;
+    set?: (collection: string, key: string, data: unknown, options?: { personal?: boolean }) => Promise<unknown>;
 };
 
-type PluginHost = { settings?: SettingsBridge };
+/** `ctx.secrets` — server-only, never returns a stored value except through `has`. */
+type Secrets = {
+    has?: (key: string) => Promise<boolean>;
+    set?: (key: string, value: string) => Promise<void>;
+    delete?: (key: string) => Promise<boolean>;
+};
 
 type RouteContext = {
     readonly pluginId?: string;
@@ -59,7 +67,8 @@ type RouteContext = {
     readonly body?: unknown;
     readonly actor?: Actor;
     readonly db?: SqlDatabase;
-    readonly host?: PluginHost;
+    readonly store?: Store;
+    readonly secrets?: Secrets;
 };
 
 /** A handler answers plain JSON (200) or `{ status, body }`. */
@@ -78,10 +87,11 @@ const hasActor = (actor: Actor): boolean => {
 };
 
 /**
- * A settings-bridge refusal carries a `code` on the host's error object. `forbidden` is a real permission answer for the
- * caller (403); anything else is treated as "settings are unavailable" so no internal message ever reaches the client.
+ * A `ctx.store`/`ctx.secrets` refusal carries a `code` on the host's error object. `forbidden` is a real permission answer
+ * for the caller (403); anything else (`invalid_name`, `invalid_value`, `conflict`, …) is treated as "storage is
+ * unavailable" so no internal message ever reaches the client.
  */
-const settingsFailure = (error: unknown) => {
+const scopedFailure = (error: unknown) => {
     const code = isRecord(error) ? error.code : undefined;
     return code === 'forbidden' ? fail(403, 'forbidden') : fail(503, 'unavailable');
 };
@@ -175,6 +185,7 @@ const notesText = (value: unknown): string => (typeof value === 'string' ? value
 const configSchema = z.object({
     baseUrl: z.string().max(512).optional(),
     apiKey: z.string().max(512).optional(),
+    clearApiKey: z.boolean().optional(),
 }).strict();
 
 /** An `http(s)` URL with no credentials, query or fragment, normalised without a trailing slash. */
@@ -358,67 +369,95 @@ const deleteHost = async (raw: unknown) => {
     }
 };
 
-/** GET config — the Termix integration as the host reports it: never the key, only whether one is stored. */
+/* -------------------------------------------------------------------------- */
+/* Configuration storage (this plugin's own `ctx.store` + `ctx.secrets`)       */
+/* -------------------------------------------------------------------------- */
+
+/** Shared (no `personal`) record: the Termix server is one installation-wide setting, like the directory. */
+const CONFIG_COLLECTION = 'config';
+const CONFIG_KEY = 'termix';
+const API_KEY_SECRET = 'termix_api_key';
+
+/** The stored URL, defensively narrowed: a missing record, a missing field or a non-string all read as `""`. */
+const storedBaseUrl = (record: unknown): string => {
+    if (!isRecord(record) || !isRecord(record.data)) return '';
+    const value = record.data.baseUrl;
+    return typeof value === 'string' ? value.slice(0, 512) : '';
+};
+
+/** GET config — this plugin's own Termix settings: never the key, only whether one is stored. */
 const getConfig = async (raw: unknown) => {
     const ctx = asContext(raw);
-    const settings = ctx.host?.settings;
-    if (typeof settings?.getIntegration !== 'function') return fail(503, 'unavailable');
+    const store = ctx.store;
+    const secrets = ctx.secrets;
+    if (typeof store?.get !== 'function' || typeof secrets?.has !== 'function') return fail(503, 'unavailable');
 
     try {
-        const integration = await settings.getIntegration('termix');
-        return ok({
-            config: {
-                baseUrl: typeof integration?.baseUrl === 'string' ? integration.baseUrl.slice(0, 512) : '',
-                hasApiKey: Boolean(integration?.hasApiKey),
-            },
-        });
+        const record = await store.get(CONFIG_COLLECTION, CONFIG_KEY);
+        const hasApiKey = await secrets.has(API_KEY_SECRET);
+        return ok({ baseUrl: storedBaseUrl(record), hasApiKey: Boolean(hasApiKey) });
     } catch (error) {
-        return settingsFailure(error);
+        return scopedFailure(error);
     }
 };
 
 /**
- * PUT config — write the administrator's Termix server settings. An empty `apiKey` is omitted from the patch, which is
- * how the host's bridge keeps the stored key ("leave blank to keep it"). `baseUrl: ""` clears the URL deliberately.
+ * PUT config — write the Termix server URL into this plugin's shared record and the API key into its secret store.
+ * `baseUrl: ""` clears the URL deliberately; `apiKey: ""` or `clearApiKey: true` deletes the stored key; omitting `apiKey`
+ * keeps it ("leave blank to keep the saved key"). Everything is validated BEFORE the first write, so a rejected patch
+ * changes nothing.
  */
 const putConfig = async (raw: unknown) => {
     const ctx = asContext(raw);
-    const settings = ctx.host?.settings;
-    if (typeof settings?.saveIntegration !== 'function' || typeof settings.getIntegration !== 'function') {
+    const store = ctx.store;
+    const secrets = ctx.secrets;
+    if (typeof store?.get !== 'function' || typeof store.set !== 'function'
+        || typeof secrets?.has !== 'function' || typeof secrets.set !== 'function'
+        || typeof secrets.delete !== 'function') {
         return fail(503, 'unavailable');
     }
 
     const parsed = configSchema.safeParse(ctx.body);
     if (!parsed.success) return fail(400, 'invalid_request');
-    if (parsed.data.baseUrl === undefined && parsed.data.apiKey === undefined) return fail(400, 'invalid_request');
 
-    const patch: Record<string, unknown> = {};
+    let baseUrl: string | undefined;
     if (parsed.data.baseUrl !== undefined) {
-        const baseUrl = normalizeBaseUrl(parsed.data.baseUrl);
-        if (baseUrl === null) return fail(400, 'invalid_request');
-        patch.baseUrl = baseUrl;
+        const normalized = normalizeBaseUrl(parsed.data.baseUrl);
+        if (normalized === null) return fail(400, 'invalid_request');
+        baseUrl = normalized;
     }
+
+    /** `undefined` keeps the stored key, `null` deletes it, a string replaces it. */
+    let apiKey: string | null | undefined;
     if (parsed.data.apiKey !== undefined) {
-        const apiKey = parsed.data.apiKey.trim();
-        // The bridge refuses to overwrite a stored key with an empty string; sending it would be a silent no-op.
-        if (apiKey.length > 0) {
-            if (apiKey.length > 512) return fail(400, 'invalid_request');
-            patch.apiKey = apiKey;
+        if (parsed.data.apiKey === '') {
+            apiKey = null;
+        } else {
+            const trimmed = parsed.data.apiKey.trim();
+            // A whitespace-only value is "no key typed", not a clear: only `""` and `clearApiKey` delete.
+            if (trimmed.length > 0) {
+                // An interior space is a paste error, not part of a key; a key over 512 chars cannot be stored either.
+                if (trimmed.length > 512 || /\s/.test(trimmed)) return fail(400, 'invalid_request');
+                apiKey = trimmed;
+            }
         }
     }
-    if (Object.keys(patch).length === 0) return fail(400, 'invalid_request');
+    // An explicit clear wins over a key sent in the same patch: it is the unambiguous instruction.
+    if (parsed.data.clearApiKey === true) apiKey = null;
+
+    if (baseUrl === undefined && apiKey === undefined) return fail(400, 'invalid_request');
 
     try {
-        await settings.saveIntegration('termix', patch);
-        const integration = await settings.getIntegration('termix');
-        return ok({
-            config: {
-                baseUrl: typeof integration?.baseUrl === 'string' ? integration.baseUrl.slice(0, 512) : '',
-                hasApiKey: Boolean(integration?.hasApiKey),
-            },
-        });
+        if (baseUrl !== undefined) await store.set(CONFIG_COLLECTION, CONFIG_KEY, { baseUrl });
+        if (apiKey === null) await secrets.delete(API_KEY_SECRET);
+        else if (typeof apiKey === 'string') await secrets.set(API_KEY_SECRET, apiKey);
+
+        // Answer with the persisted state, not with what was asked for.
+        const record = await store.get(CONFIG_COLLECTION, CONFIG_KEY);
+        const hasApiKey = await secrets.has(API_KEY_SECRET);
+        return ok({ baseUrl: storedBaseUrl(record), hasApiKey: Boolean(hasApiKey) });
     } catch (error) {
-        return settingsFailure(error);
+        return scopedFailure(error);
     }
 };
 
