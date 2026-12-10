@@ -1,0 +1,46 @@
+{
+  "id": "plugin.termix-remote",
+  "name": "Termix Remote",
+  "description": "Termix remote host inventory, connection management, and session links stored in the plugin's own schema.",
+  "version": "1.0.0",
+  "sidecarCompat": "^1.1.0",
+  "defaultState": "disabled",
+  "permissions": ["read", "write", "manage_settings"],
+  "storage": { "schema": true, "kv": true },
+  "extensionPoints": {
+    "nav": ["termix-remote-nav"],
+    "dashboardWidgets": ["termix-remote-summary"],
+    "aiContextProviders": ["termix-remote-context"]
+  },
+  "pages": [
+    {
+      "id": "termix-remote-home",
+      "path": "",
+      "label": "Termix Remote",
+      "description": "Termix remote host directory and connection configuration."
+    }
+  ],
+  "apiRoutes": [
+    { "id": "list-hosts", "method": "GET", "path": "hosts", "requiresPermission": "read" },
+    { "id": "create-host", "method": "POST", "path": "hosts", "requiresPermission": "write" },
+    { "id": "update-host", "method": "PATCH", "path": "hosts/:id", "requiresPermission": "write" },
+    { "id": "delete-host", "method": "DELETE", "path": "hosts/:id", "requiresPermission": "write" },
+    { "id": "get-config", "method": "GET", "path": "config", "requiresPermission": "manage_settings" },
+    { "id": "put-config", "method": "PUT", "path": "config", "requiresPermission": "manage_settings" }
+  ],
+  "extensions": {
+    "nav": [
+      { "id": "termix-remote-nav", "label": "Termix Remote", "href": "/p/plugin.termix-remote" }
+    ],
+    "dashboardWidgets": [
+      {
+        "id": "termix-remote-summary",
+        "label": "Termix Remote",
+        "description": "Remote host inventory at a glance.",
+        "placement": "main",
+        "span": 1,
+        "requiresPermission": "read"
+      }
+    ]
+  }
+}
