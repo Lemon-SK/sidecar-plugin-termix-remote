@@ -2,7 +2,7 @@
   "id": "plugin.termix-remote",
   "name": "Termix Remote",
   "description": "Termix remote host inventory, connection management, and session links stored in the plugin's own schema.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "sidecarCompat": "^1.1.0",
   "defaultState": "disabled",
   "permissions": ["read", "write", "manage_settings"],
@@ -30,7 +30,12 @@
   ],
   "extensions": {
     "nav": [
-      { "id": "termix-remote-nav", "label": "Termix Remote", "href": "/p/plugin.termix-remote" }
+      {
+        "id": "termix-remote-nav",
+        "label": "Termix Remote",
+        "href": "/p/plugin.termix-remote",
+        "icon": "assets/nav-icon.svg"
+      }
     ],
     "dashboardWidgets": [
       {
