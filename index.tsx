@@ -78,29 +78,29 @@ const PROTOCOL_META: Readonly<Record<Protocol, {
         label: 'SSH',
         port: 22,
         view: 'terminal',
-        badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-        glyph: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+        badge: 'border-emerald-900 bg-emerald-950/60 text-emerald-300',
+        glyph: 'bg-emerald-500/10 text-emerald-400',
     },
     sftp: {
         label: 'SFTP',
         port: 22,
         view: 'file-manager',
-        badge: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-        glyph: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+        badge: 'border-blue-900 bg-blue-950/60 text-blue-300',
+        glyph: 'bg-blue-500/10 text-blue-300',
     },
     rdp: {
         label: 'RDP',
         port: 3389,
         view: 'rdp',
-        badge: 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300',
-        glyph: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+        badge: 'border-violet-900 bg-violet-950/40 text-violet-300',
+        glyph: 'bg-violet-500/10 text-violet-300',
     },
     vnc: {
         label: 'VNC',
         port: 5900,
         view: 'vnc',
-        badge: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-        glyph: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+        badge: 'border-amber-900/60 bg-amber-950/40 text-amber-300',
+        glyph: 'bg-amber-500/10 text-amber-300',
     },
 });
 
@@ -235,6 +235,8 @@ const hostAddress = (host: TermixHost): string => `${host.hostname}:${host.port}
 
 const Svg = ({ className, children }: { className?: string; children: ReactNode }) => (
     <svg
+        width={16}
+        height={16}
         className={className}
         viewBox="0 0 24 24"
         fill="none"
@@ -423,7 +425,7 @@ const IconButton = ({
         aria-label={label}
         title={label}
         data-termix-action={dataAttribute}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${className}`}
+        className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-300 transition hover:bg-zinc-800 hover:text-white disabled:opacity-40 ${className}`}
     >
         {children}
     </button>
@@ -518,7 +520,7 @@ const HostDialog = ({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-950/50 p-4 backdrop-blur-sm sm:items-center"
+            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:items-center"
             onMouseDown={event => { if (event.target === event.currentTarget && !pending) onClose(); }}
         >
             <div
@@ -526,14 +528,14 @@ const HostDialog = ({
                 aria-modal="true"
                 aria-labelledby={`${formId}-title`}
                 data-termix-dialog={editor.mode}
-                className="app-panel my-auto w-full max-w-lg p-5 shadow-xl"
+                className="app-panel my-8 max-w-md p-5"
             >
                 <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                         <p className="app-eyebrow">{editor.mode === 'create' ? 'New host' : 'Edit host'}</p>
-                        <h3 id={`${formId}-title`} className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                        <h2 id={`${formId}-title`} className="text-lg font-semibold text-zinc-100">
                             {editor.mode === 'create' ? 'Add a remote host' : existing?.name ?? 'Remote host'}
-                        </h3>
+                        </h2>
                     </div>
                     <IconButton label="Close" onClick={onClose} disabled={pending}>
                         <CloseIcon className="h-4 w-4" />
@@ -696,7 +698,7 @@ const DeleteDialog = ({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
             onMouseDown={event => { if (event.target === event.currentTarget && !pending) onCancel(); }}
         >
             <div
@@ -704,14 +706,14 @@ const DeleteDialog = ({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 data-termix-dialog="delete"
-                className="app-panel w-full max-w-sm p-5 shadow-xl"
+                className="app-panel my-8 max-w-md p-5"
             >
                 <div className="flex items-start gap-3">
                     <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-600 dark:text-red-400">
                         <TrashIcon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                        <h3 id={titleId} className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Delete this host?</h3>
+                        <h2 id={titleId} className="text-lg font-semibold text-zinc-100">Delete this host?</h2>
                         <p className="mt-1 text-xs leading-5 text-zinc-500">
                             <span className="font-medium text-zinc-700 dark:text-zinc-300">{host.name}</span>
                             {' '}— <span className="font-mono">{hostAddress(host)}</span>. Only this directory entry is removed;
@@ -833,7 +835,7 @@ const ConfigCard = ({ base, onConfigChange }: { base: string; onConfigChange: (c
                         <ServerIcon className="h-4 w-4" />
                     </span>
                     <div>
-                        <h3 id="termix-config-title" className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Termix server</h3>
+                        <h3 id="termix-config-title" className="text-sm font-semibold text-zinc-100">Termix server</h3>
                         <p className="mt-0.5 text-[11px] leading-4 text-zinc-500">
                             Administrator-managed connection used for launch links. The API key is stored server-side and is
                             never returned to this page.
@@ -1112,32 +1114,9 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
     const activeProtocols = PROTOCOLS.filter(entry => counts[entry] > 0).length;
 
     return (
-        <section
-            className="app-panel flex flex-col gap-4 p-4 sm:p-5"
-            data-plugin-extension="termix-remote-home"
-            data-termix-subpath={subpathLabel}
-        >
-            <header className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                        <p className="app-eyebrow">Remote access</p>
-                        <h2 className="app-title">Termix Remote</h2>
-                        <p className="app-subtitle">
-                            The remote host directory this plugin owns — names, addresses, protocols and folders stored in its
-                            own schema. Nothing here is read from, or written to, the host’s own Termix tables, and no
-                            credential is stored in this plugin.
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => setEditor({ mode: 'create' })}
-                        className="app-primary-button shrink-0 text-xs"
-                        data-termix-add
-                    >
-                        <PlusIcon className="h-3.5 w-3.5" /> Add host
-                    </button>
-                </div>
-
+        <div className="space-y-4" data-plugin-extension="termix-remote-home" data-termix-subpath={subpathLabel}>
+            {/* ------------------------------ action bar ------------------------------ */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <dl className="flex flex-wrap gap-2" aria-label="Directory totals">
                     {[
                         { key: 'hosts', label: 'Hosts', value: hosts.length },
@@ -1145,18 +1124,38 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                         { key: 'protocols', label: 'Protocols', value: activeProtocols },
                         { key: 'shown', label: 'Shown', value: visible.length },
                     ].map(entry => (
-                        <div key={entry.key} className="app-panel-muted flex min-w-[5.5rem] flex-col gap-0.5 px-2.5 py-1.5">
+                        <div key={entry.key} className="flex flex-col gap-0.5 rounded-lg border border-zinc-800 bg-zinc-900/40 px-2.5 py-1.5">
                             <dt className="app-section-label">{entry.label}</dt>
-                            <dd className="text-sm font-semibold text-zinc-900 dark:text-zinc-100" data-termix-stat={entry.key}>
+                            <dd className="text-sm font-semibold text-zinc-100" data-termix-stat={entry.key}>
                                 {entry.value}
                             </dd>
                         </div>
                     ))}
                 </dl>
-            </header>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setEditor({ mode: 'create' })}
+                        className="app-primary-button app-touch-target shrink-0"
+                        data-termix-add
+                    >
+                        <PlusIcon className="h-3.5 w-3.5" /> Add host
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => { void load(); }}
+                        disabled={loading}
+                        className="app-secondary-button shrink-0"
+                        data-termix-refresh
+                    >
+                        <RefreshIcon className="h-3.5 w-3.5" /> Refresh
+                    </button>
+                </div>
+            </div>
 
             <ConfigCard base={base} onConfigChange={handleConfigChange} />
 
+            {/* -------------------------------- toolbar ------------------------------- */}
             <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
                 <div className="relative min-w-0 flex-1">
                     <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
@@ -1174,7 +1173,7 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                             type="button"
                             onClick={() => setQuery('')}
                             aria-label="Clear search"
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200"
                         >
                             <CloseIcon className="h-3.5 w-3.5" />
                         </button>
@@ -1189,8 +1188,8 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                         data-termix-filter-protocol="all"
                         className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                             protocol === 'all'
-                                ? 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300'
-                                : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800'
+                                ? 'border-blue-900 bg-blue-950/60 text-blue-300'
+                                : 'border-zinc-800 text-zinc-400 hover:bg-zinc-900'
                         }`}
                     >
                         All protocols
@@ -1204,8 +1203,8 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                             data-termix-filter-protocol={entry}
                             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                                 protocol === entry
-                                    ? 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300'
-                                    : 'border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800'
+                                    ? PROTOCOL_META[entry].badge
+                                    : 'border-zinc-800 text-zinc-400 hover:bg-zinc-900'
                             }`}
                         >
                             <ProtocolGlyph protocol={entry} className="h-3 w-3" />
@@ -1231,7 +1230,7 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                             <option key={entry} value={entry}>{entry}</option>
                         ))}
                     </select>
-                    <div className="flex items-center gap-1 rounded-lg border border-zinc-200 p-0.5 dark:border-zinc-700" role="group" aria-label="Ordering">
+                    <div className="flex items-center gap-1 rounded-lg border border-zinc-800 p-0.5" role="group" aria-label="Ordering">
                         <button
                             type="button"
                             onClick={() => setOrdering('folder')}
@@ -1239,8 +1238,8 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                             data-termix-order="folder"
                             className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
                                 ordering === 'folder'
-                                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                                    ? 'bg-zinc-800 text-white'
+                                    : 'text-zinc-400 hover:text-zinc-200'
                             }`}
                         >
                             By folder
@@ -1252,28 +1251,19 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                             data-termix-order="recent"
                             className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
                                 ordering === 'recent'
-                                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                                    ? 'bg-zinc-800 text-white'
+                                    : 'text-zinc-400 hover:text-zinc-200'
                             }`}
                         >
                             Recently updated
                         </button>
                     </div>
                     {filtersActive && (
-                        <button type="button" onClick={resetFilters} className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400">
+                        <button type="button" onClick={resetFilters} className="text-[11px] font-medium text-blue-400 hover:underline">
                             Reset filters
                         </button>
                     )}
                 </div>
-                <button
-                    type="button"
-                    onClick={() => { void load(); }}
-                    disabled={loading}
-                    className="app-secondary-button h-8 px-2.5 text-[11px]"
-                    data-termix-refresh
-                >
-                    <RefreshIcon className="h-3.5 w-3.5" /> Refresh
-                </button>
             </div>
 
             {error && <ErrorNote message={error} onDismiss={() => setError(null)} />}
@@ -1282,8 +1272,8 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
             {loading ? (
                 <p className="text-xs text-zinc-500" data-termix-loading>Loading hosts…</p>
             ) : hosts.length === 0 ? (
-                <div className="app-panel-muted flex flex-col items-start gap-2 px-4 py-6" data-termix-empty>
-                    <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">No hosts yet</p>
+                <div className="flex flex-col items-start gap-2 rounded-lg border border-zinc-800 bg-zinc-900/40 px-4 py-6" data-termix-empty>
+                    <p className="text-sm font-medium text-zinc-200">No hosts yet</p>
                     <p className="max-w-md text-xs leading-5 text-zinc-500">
                         Add the machines you connect to. A host is just a name, an address, a protocol and a folder — the
                         Termix server configuration is managed separately above.
@@ -1293,15 +1283,15 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                     </button>
                 </div>
             ) : visible.length === 0 ? (
-                <div className="app-panel-muted flex flex-col items-start gap-2 px-4 py-6" data-termix-no-match>
-                    <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">No hosts match these filters</p>
+                <div className="flex flex-col items-start gap-2 rounded-lg border border-zinc-800 bg-zinc-900/40 px-4 py-6" data-termix-no-match>
+                    <p className="text-sm font-medium text-zinc-200">No hosts match these filters</p>
                     <p className="text-xs leading-5 text-zinc-500">Try a shorter search, another protocol, or all folders.</p>
                     <button type="button" onClick={resetFilters} className="app-secondary-button text-xs">Reset filters</button>
                 </div>
             ) : (
                 <div className="flex flex-col gap-4" data-termix-list>
                     {hosts.length >= HOST_LIMIT && (
-                        <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-4 text-amber-800 dark:text-amber-300">
+                        <p className="rounded-lg border border-amber-900/60 bg-amber-950/40 px-2.5 py-2 text-[11px] leading-4 text-amber-300">
                             Showing the first {HOST_LIMIT} hosts. Entries beyond that are not loaded — remove retired hosts to
                             keep the directory complete.
                         </p>
@@ -1311,17 +1301,17 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                             <div className="flex items-center gap-2">
                                 {group.folder ? (
                                     <>
-                                        <FolderIcon className="h-3.5 w-3.5 text-zinc-400" />
+                                        <FolderIcon className="h-3.5 w-3.5 text-zinc-500" />
                                         <h3 className="app-section-label">{group.folder}</h3>
                                     </>
                                 ) : (
                                     <>
-                                        <RefreshIcon className="h-3.5 w-3.5 text-zinc-400" />
+                                        <RefreshIcon className="h-3.5 w-3.5 text-zinc-500" />
                                         <h3 className="app-section-label">Recently updated</h3>
                                     </>
                                 )}
-                                <span className="text-[11px] tabular-nums text-zinc-400">{group.hosts.length}</span>
-                                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+                                <span className="text-[11px] tabular-nums text-zinc-500">{group.hosts.length}</span>
+                                <span className="h-px flex-1 bg-zinc-800" />
                             </div>
 
                             <ul className="flex flex-col gap-1.5">
@@ -1331,18 +1321,18 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                                         <li
                                             key={host.id}
                                             data-termix-host-id={host.id}
-                                            className="app-panel-muted flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between"
+                                            className="relative flex flex-col gap-2 rounded-lg border border-zinc-800 bg-zinc-900/30 px-3 py-2 transition hover:bg-zinc-900/70 sm:flex-row sm:items-start sm:justify-between"
                                         >
                                             <div className="flex min-w-0 items-start gap-2.5">
-                                                <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${PROTOCOL_META[host.protocol].glyph}`}>
-                                                    <ProtocolGlyph protocol={host.protocol} className="h-4 w-4" />
+                                                <span className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${PROTOCOL_META[host.protocol].glyph}`}>
+                                                    <ProtocolGlyph protocol={host.protocol} className="h-3.5 w-3.5" />
                                                 </span>
                                                 <div className="min-w-0">
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{host.name}</p>
+                                                        <p className="truncate text-sm font-medium text-zinc-100">{host.name}</p>
                                                         <ProtocolBadge protocol={host.protocol} />
                                                     </div>
-                                                    <p className="mt-0.5 truncate font-mono text-[11px] leading-5 text-zinc-500">
+                                                    <p className="mt-0.5 truncate font-mono text-xs text-zinc-300">
                                                         {hostAddress(host)}
                                                         {ordering === 'recent' ? ` · ${folderOf(host)}` : ''}
                                                     </p>
@@ -1351,19 +1341,19 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                                                             {host.notes}
                                                         </p>
                                                     )}
-                                                    <p className="mt-1 text-[11px] leading-4 text-zinc-400">
+                                                    <p className="mt-1 text-[11px] leading-4 text-zinc-500">
                                                         Updated {formatWhen(host.updated_at)}
                                                     </p>
                                                 </div>
                                             </div>
 
-                                            <div className="flex shrink-0 items-center gap-1.5 sm:pt-0.5">
+                                            <div className="flex shrink-0 items-center gap-1 sm:pt-0.5">
                                                 {launch && (
                                                     <a
                                                         href={launch}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="app-secondary-button h-8 px-2.5 text-[11px]"
+                                                        className="inline-flex h-8 items-center justify-center gap-1 rounded-md border border-zinc-800 px-2.5 text-[11px] font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
                                                         data-termix-launch={host.id}
                                                         title={`Open ${host.name} in Termix`}
                                                     >
@@ -1394,10 +1384,10 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                 </div>
             )}
 
-            <footer className="border-t border-zinc-200 pt-3 text-[11px] leading-4 text-zinc-500 dark:border-zinc-800">
+            <p className="border-t border-zinc-800 pt-3 text-[11px] leading-4 text-zinc-500">
                 Hosts live in this plugin’s own schema. Credentials are never stored here: Termix keeps them, and this
                 directory only records where a machine is and how to reach it.
-            </footer>
+            </p>
 
             {editor && (
                 <HostDialog
@@ -1417,7 +1407,7 @@ export const TermixRemotePage = ({ subpath, apiBase = DEFAULT_API_BASE }: PagePr
                     onConfirm={() => { void confirmDelete(); }}
                 />
             )}
-        </section>
+        </div>
     );
 };
 
@@ -1461,7 +1451,7 @@ export const TermixRemoteSummaryWidget = ({ accountDisplayName }: WidgetProps) =
             <header className="flex items-start justify-between gap-2">
                 <div>
                     <p className="app-eyebrow">Termix Remote</p>
-                    <h3 className="app-title">Remote hosts</h3>
+                    <h3 className="text-base font-semibold">Remote hosts</h3>
                 </div>
                 <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
                     <ServerIcon className="h-3.5 w-3.5" />
